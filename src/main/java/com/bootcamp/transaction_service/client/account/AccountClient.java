@@ -1,4 +1,4 @@
-package com.bootcamp.transaction_service.client;
+package com.bootcamp.transaction_service.client.account;
 
 import com.bootcamp.transaction_service.dto.request.BalanceUpdateRequest;
 import com.bootcamp.transaction_service.dto.response.AccountResponse;
@@ -16,7 +16,8 @@ public interface AccountClient {
     Single<AccountResponse> findById(@PathVariable String id);
 
     @PatchExchange("/{id}/balance")
-    Single<AccountResponse> updateBalance(@RequestBody BalanceUpdateRequest balanceUpdateRequest, @PathVariable String id);
+    Single<AccountResponse> updateBalance(@RequestBody BalanceUpdateRequest balanceUpdateRequest,
+            @PathVariable String id);
 
     @GetExchange("/number/{accountNumber}")
     Single<AccountResponse> findByAccountNumber(@PathVariable String accountNumber);

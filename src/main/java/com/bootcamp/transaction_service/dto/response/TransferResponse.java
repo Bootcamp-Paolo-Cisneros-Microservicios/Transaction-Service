@@ -1,6 +1,6 @@
 package com.bootcamp.transaction_service.dto.response;
 
-import com.bootcamp.transaction_service.model.TransferType;
+import com.bootcamp.transaction_service.model.enums.TransferType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

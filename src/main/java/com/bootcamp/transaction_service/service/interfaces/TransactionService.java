@@ -1,7 +1,9 @@
-package com.bootcamp.transaction_service.service;
+package com.bootcamp.transaction_service.service.interfaces;
 
+import com.bootcamp.transaction_service.dto.request.ThirdPartyCreditPaymentRequest;
 import com.bootcamp.transaction_service.dto.request.TransactionRequest;
 import com.bootcamp.transaction_service.dto.request.TransferRequest;
+import com.bootcamp.transaction_service.dto.response.ThirdPartyCreditPaymentResponse;
 import com.bootcamp.transaction_service.dto.response.TransactionResponse;
 import com.bootcamp.transaction_service.dto.response.TransferResponse;
 import io.reactivex.rxjava3.core.Flowable;
@@ -24,4 +26,6 @@ public interface TransactionService {
     Flowable<TransactionResponse> findLatestByProductId(String productId);
 
     Single <TransferResponse> transfer(TransferRequest transferRequest);
+
+    Single<ThirdPartyCreditPaymentResponse> payThirdPartyCredit(ThirdPartyCreditPaymentRequest request);
 }

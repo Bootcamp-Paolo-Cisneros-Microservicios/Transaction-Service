@@ -1,5 +1,8 @@
-package com.bootcamp.transaction_service.exception;
+package com.bootcamp.transaction_service.exception.handler;
 
+import com.bootcamp.transaction_service.dto.response.ErrorResponse;
+import com.bootcamp.transaction_service.exception.custom.BusinessLogicException;
+import com.bootcamp.transaction_service.exception.custom.TransactionNotFoundException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -25,13 +28,13 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(BusinessLogicException.class)
-    public ResponseEntity<ErrorResponse> handleBusinessLogicException(BusinessLogicException ex){
+    public ResponseEntity<ErrorResponse> handleBusinessLogicException(BusinessLogicException ex) {
         log.warn("Business rule violated: {}", ex.getMessage());
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     @ExceptionHandler(WebExchangeBindException.class)
-    public ResponseEntity<ErrorResponse> handleValidationDataExcption(WebExchangeBindException ex){
+    public ResponseEntity<ErrorResponse> handleValidationDataExcption(WebExchangeBindException ex) {
         String message = ex.getFieldErrors().stream()
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
@@ -40,7 +43,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex){
+    public ResponseEntity<ErrorResponse> handleGeneralException(Exception ex) {
         log.error("Unexpected error", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error");
     }
@@ -60,7 +63,7 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, "Circuit breaker is open");
     }
 
-    private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String message){
+    private ResponseEntity<ErrorResponse> buildResponse(HttpStatus status, String message) {
         return ResponseEntity.status(status)
                 .body(new ErrorResponse(status.value(), message, LocalDateTime.now()));
     }

@@ -1,4 +1,4 @@
-package com.bootcamp.transaction_service.client;
+package com.bootcamp.transaction_service.client.account;
 
 import com.bootcamp.transaction_service.dto.request.BalanceUpdateRequest;
 import com.bootcamp.transaction_service.dto.response.AccountResponse;

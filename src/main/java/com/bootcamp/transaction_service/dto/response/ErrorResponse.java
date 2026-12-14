@@ -1,4 +1,4 @@
-package com.bootcamp.transaction_service.exception;
+package com.bootcamp.transaction_service.dto.response;
 
 import java.time.LocalDateTime;
 

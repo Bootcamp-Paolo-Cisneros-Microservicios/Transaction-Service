@@ -1,6 +1,6 @@
 package com.bootcamp.transaction_service.dto.response;
 
-import com.bootcamp.transaction_service.model.AccountType;
+import com.bootcamp.transaction_service.model.enums.AccountType;
 
 import java.math.BigDecimal;
 

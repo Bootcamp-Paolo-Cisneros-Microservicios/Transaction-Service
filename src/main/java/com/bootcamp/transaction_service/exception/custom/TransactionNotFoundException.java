@@ -1,4 +1,4 @@
-package com.bootcamp.transaction_service.exception;
+package com.bootcamp.transaction_service.exception.custom;
 
 public class TransactionNotFoundException extends RuntimeException {
     public TransactionNotFoundException(String id) {

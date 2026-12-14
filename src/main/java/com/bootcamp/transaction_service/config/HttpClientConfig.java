@@ -1,7 +1,7 @@
 package com.bootcamp.transaction_service.config;
 
-import com.bootcamp.transaction_service.client.AccountClient;
-import com.bootcamp.transaction_service.client.CreditClient;
+import com.bootcamp.transaction_service.client.account.AccountClient;
+import com.bootcamp.transaction_service.client.credit.CreditClient;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.service.registry.HttpServiceGroup;
 import org.springframework.web.service.registry.ImportHttpServices;

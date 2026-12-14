@@ -1,5 +1,6 @@
-package com.bootcamp.transaction_service.model;
+package com.bootcamp.transaction_service.model.document;
 
+import com.bootcamp.transaction_service.model.enums.TransactionType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

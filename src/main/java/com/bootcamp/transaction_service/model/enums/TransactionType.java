@@ -1,12 +1,13 @@
-package com.bootcamp.transaction_service.model;
+package com.bootcamp.transaction_service.model.enums;
 
 public enum TransactionType {
     DEPOSIT,
     WITHDRAWAL,
     CREDIT_PAYMENT,
-    CARD_CHANGE,
+    CARD_CHARGE,
     TRANSFER_OUT,
-    TRANSFER_IN;
+    TRANSFER_IN,
+    THIRD_PARTY_CREDIT_PAYMENT;
 
     public boolean isIncome() {
         return this == DEPOSIT || this == TRANSFER_IN;

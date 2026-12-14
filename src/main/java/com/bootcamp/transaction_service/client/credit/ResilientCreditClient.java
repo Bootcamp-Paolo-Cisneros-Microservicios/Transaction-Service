@@ -1,4 +1,4 @@
-package com.bootcamp.transaction_service.client;
+package com.bootcamp.transaction_service.client.credit;
 
 import com.bootcamp.transaction_service.dto.request.AmountRequest;
 import com.bootcamp.transaction_service.dto.response.CreditResponse;
@@ -16,11 +16,15 @@ public class ResilientCreditClient {
 
     private final CreditClient creditClient;
 
+    public Single<CreditResponse> findById(String id) {
+        return creditClient.findById(id);
+    }
+
     public Single<CreditResponse> pay(AmountRequest amountRequest, String id) {
         return creditClient.pay(amountRequest, id);
     }
 
-    public Single<CreditResponse> charge(AmountRequest amountRequest, String id){
+    public Single<CreditResponse> charge(AmountRequest amountRequest, String id) {
         return creditClient.charge(amountRequest, id);
     }
 }

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
 
 public record TransferRequest(
-        @NotBlank @Pattern(regexp = ACCOUNT_NUMBER_PATTERN, message= "Invalid account number format")
+        @NotBlank @Pattern(regexp = ACCOUNT_NUMBER_PATTERN, message = "Invalid account number format")
         String sourceAccountNumber,
         @NotBlank @Pattern(regexp = ACCOUNT_NUMBER_PATTERN, message = "Invalid account number format")
         String targetAccountNumber,

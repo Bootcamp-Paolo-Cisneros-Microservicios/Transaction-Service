@@ -1,0 +1,419 @@
+openapi: 3.0.3
+info:
+  title: Transaction Service API
+  version: 1.0.0
+  description: |
+    Movimientos sobre cuentas y créditos.
+
+    `POST /transactions` según `transactionType`:
+    - `DEPOSIT` / `WITHDRAWAL`: `productId` es el id de una cuenta.
+    - `CREDIT_PAYMENT`: pago a un crédito propio; `productId` es el id del crédito.
+    - `CARD_CHARGE`: consumo con tarjeta de crédito; `productId` es el id de la tarjeta.
+    - `TRANSFER_IN`, `TRANSFER_OUT` y `THIRD_PARTY_CREDIT_PAYMENT` se rechazan aquí: usan sus endpoints.
+
+    Reglas de cuentas:
+    - Ahorro: máximo 5 movimientos al mes.
+    - Plazo fijo: un único movimiento al mes y solo el día `movementDay`.
+    - Comisión por transacción a partir del movimiento gratuito N del mes
+      (ahorro 3 gratis y luego 2.00; corriente 10 gratis y luego 1.50).
+
+    Transferencias (`/transactions/transfers`): entre cuentas propias (`OWN_ACCOUNTS`) o de terceros
+    (`THIRD_PARTY`) por número de cuenta. Si el abono al destino falla, se devuelve el dinero al origen.
+
+    Pago de crédito de tercero (F2, `/transactions/credit-payments`): debita una cuenta propia y paga
+    el crédito de otro cliente. Si el pago falla, se devuelve el dinero a la cuenta.
+
+    Seguridad (API Gateway): todas las rutas requieren `Authorization: Bearer <token>`.
+
+    Los campos sin valor (`null`) se omiten en las respuestas JSON.
+
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+security:
+  - bearerAuth: []
+tags:
+  - name: Transactions
+paths:
+  /transactions:
+    post:
+      tags: [Transactions]
+      operationId: createTransaction
+      summary: Registra un depósito, retiro, pago de crédito propio o consumo con tarjeta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionRequest'
+            examples:
+              deposito:
+                value: {productId: 6751f0c2a1b2c3d4e5f60718, transactionType: DEPOSIT, amount: 200.00}
+              retiro:
+                value: {productId: 6751f0c2a1b2c3d4e5f60718, transactionType: WITHDRAWAL, amount: 50.00}
+              pagoCredito:
+                value: {productId: 6751f0c2a1b2c3d4e5f60799, transactionType: CREDIT_PAYMENT, amount: 100.00}
+              consumoTarjeta:
+                value: {productId: 6751f0c2a1b2c3d4e5f60799, transactionType: CARD_CHARGE, amount: 80.00}
+      responses:
+        '201':
+          description: Movimiento registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          description: Regla de negocio, validación o error 4xx del servicio remoto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                saldoInsuficiente:
+                  value: {status: 400, message: Insufficient balance, timestamp: '2026-12-14T10:15:30.123'}
+                limiteMensual:
+                  value: {status: 400, message: Monthly movement limit reached, timestamp: '2026-12-14T10:15:30.123'}
+                plazoFijoDia:
+                  value: {status: 400, message: Fixed term accounts only allow movements on day 15, timestamp: '2026-12-14T10:15:30.123'}
+                tipoTransferencia:
+                  value: {status: 400, message: Use POST /transactions/transfers for transfers, timestamp: '2026-12-14T10:15:30.123'}
+                consumoNoTarjeta:
+                  value: {status: 400, message: Charges are only allowed on credit cards, timestamp: '2026-12-14T10:15:30.123'}
+                limiteTarjeta:
+                  value: {status: 400, message: Credit limit exceed, timestamp: '2026-12-14T10:15:30.123'}
+                pagoExcedido:
+                  value: {status: 400, message: Payment exceeds the outstanding balance, timestamp: '2026-12-14T10:15:30.123'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    get:
+      tags: [Transactions]
+      operationId: findAllTransactions
+      summary: Lista todos los movimientos
+      responses:
+        '200':
+          description: Lista de movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /transactions/transfers:
+    post:
+      tags: [Transactions]
+      operationId: transfer
+      summary: Transfiere entre cuentas por número de cuenta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+            example:
+              sourceAccountNumber: 191-12345678-0-11
+              targetAccountNumber: 191-1234567-0-22
+              amount: 100.00
+      responses:
+        '201':
+          description: Transferencia realizada; guarda un TRANSFER_OUT en el origen y un TRANSFER_IN en el destino
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransferResponse'
+        '400':
+          description: Regla de negocio o validación incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                mismaCuenta:
+                  value: {status: 400, message: Source and target accounts must be different, timestamp: '2026-12-14T10:15:30.123'}
+                cuentaInexistente:
+                  value: {status: 400, message: 'Account not found: 191-00000000-0-00', timestamp: '2026-12-14T10:15:30.123'}
+                saldoInsuficiente:
+                  value: {status: 400, message: Insufficient balance, timestamp: '2026-12-14T10:15:30.123'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /transactions/credit-payments:
+    post:
+      tags: [Transactions]
+      operationId: payThirdPartyCredit
+      summary: Paga el crédito de un tercero desde una cuenta propia (F2)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThirdPartyCreditPaymentRequest'
+            example:
+              sourceAccountNumber: 191-12345678-0-11
+              creditId: 6751f0c2a1b2c3d4e5f60799
+              amount: 150.00
+      responses:
+        '201':
+          description: |
+            Pago realizado; guarda un THIRD_PARTY_CREDIT_PAYMENT en la cuenta y un CREDIT_PAYMENT en el crédito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThirdPartyCreditPaymentResponse'
+        '400':
+          description: Regla de negocio o validación incumplida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                pagoExcedido:
+                  value: {status: 400, message: Payment exceeds the outstanding balance, timestamp: '2026-12-14T10:15:30.123'}
+                creditoInexistente:
+                  value: {status: 400, message: 'Credit not found with id: 000000000000000000000000', timestamp: '2026-12-14T10:15:30.123'}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /transactions/{id}:
+    get:
+      tags: [Transactions]
+      operationId: findTransactionById
+      summary: Obtiene un movimiento por id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Movimiento encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Movimiento no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: 404
+                message: 'Transaction not found with id: 6751f0c2a1b2c3d4e5f60718'
+                timestamp: '2026-12-14T10:15:30.123'
+  /transactions/product/{productId}:
+    get:
+      tags: [Transactions]
+      operationId: findTransactionsByProduct
+      summary: Lista los movimientos de un producto, del más reciente al más antiguo
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Movimientos del producto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /transactions/product/{productId}/period:
+    get:
+      tags: [Transactions]
+      operationId: findTransactionsByProductAndPeriod
+      summary: Lista los movimientos de un producto entre dos fechas (ambas incluidas)
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Movimientos del periodo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /transactions/product/{productId}/latest:
+    get:
+      tags: [Transactions]
+      operationId: findLatestTransactionsByProduct
+      summary: Últimos 10 movimientos de un producto
+      parameters:
+        - $ref: '#/components/parameters/ProductId'
+      responses:
+        '200':
+          description: Hasta 10 movimientos, del más reciente al más antiguo
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 10
+                items:
+                  $ref: '#/components/schemas/TransactionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      description: Id de la cuenta o del crédito
+      schema:
+        type: string
+  responses:
+    Unauthorized:
+      description: Token ausente, inválido o expirado (lo responde el API Gateway, sin cuerpo)
+    ServiceUnavailable:
+      description: account-service o credit-service no responde, o el circuit breaker está abierto
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            status: 503
+            message: Service temporarily unavailable, please try again later
+            timestamp: '2026-12-14T10:15:30.123'
+  schemas:
+    TransactionType:
+      type: string
+      enum: [DEPOSIT, WITHDRAWAL, CREDIT_PAYMENT, CARD_CHARGE, TRANSFER_OUT, TRANSFER_IN, THIRD_PARTY_CREDIT_PAYMENT]
+    TransferType:
+      type: string
+      enum: [OWN_ACCOUNTS, THIRD_PARTY]
+    AccountNumber:
+      type: string
+      pattern: '^\d{3}-\d{7,8}-\d-\d{2}$'
+      example: 191-12345678-0-11
+    TransactionRequest:
+      type: object
+      required: [productId, transactionType, amount]
+      properties:
+        productId:
+          type: string
+        transactionType:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+    TransferRequest:
+      type: object
+      required: [sourceAccountNumber, targetAccountNumber, amount]
+      properties:
+        sourceAccountNumber:
+          $ref: '#/components/schemas/AccountNumber'
+        targetAccountNumber:
+          $ref: '#/components/schemas/AccountNumber'
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+    ThirdPartyCreditPaymentRequest:
+      type: object
+      required: [sourceAccountNumber, creditId, amount]
+      properties:
+        sourceAccountNumber:
+          $ref: '#/components/schemas/AccountNumber'
+        creditId:
+          type: string
+        amount:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+    TransactionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        productId:
+          type: string
+        transactionType:
+          $ref: '#/components/schemas/TransactionType'
+        amount:
+          type: number
+        commission:
+          type: number
+        relatedAccountNumber:
+          type: string
+          description: |
+            Contraparte: cuenta destino en TRANSFER_OUT, cuenta origen en TRANSFER_IN y CREDIT_PAYMENT de
+            tercero, id del crédito en THIRD_PARTY_CREDIT_PAYMENT
+        localDateTime:
+          type: string
+          description: Fecha y hora local ISO-8601 (sin zona horaria)
+          example: '2026-12-14T10:15:30.123'
+    TransferResponse:
+      type: object
+      properties:
+        sourceAccountNumber:
+          type: string
+        targetAccountNumber:
+          type: string
+        amount:
+          type: number
+        commission:
+          type: number
+        transferType:
+          $ref: '#/components/schemas/TransferType'
+        localDateTime:
+          type: string
+          example: '2026-12-14T10:15:30.123'
+    ThirdPartyCreditPaymentResponse:
+      type: object
+      properties:
+        sourceAccountNumber:
+          type: string
+        creditId:
+          type: string
+        amount:
+          type: number
+        commission:
+          type: number
+        creditOutstandingBalance:
+          type: number
+          description: Saldo pendiente del crédito después del pago
+        localDateTime:
+          type: string
+          example: '2026-12-14T10:15:30.123'
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: integer
+          description: Código HTTP
+        message:
+          type: string
+        timestamp:
+          type: string
+          description: Fecha y hora local ISO-8601 (sin zona horaria)
+          example: '2026-12-14T10:15:30.123'
